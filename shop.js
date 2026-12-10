@@ -328,14 +328,16 @@ async function fetchData(){
     try{
       const h = {apikey: SB.anonKey, Authorization: 'Bearer ' + SB.anonKey};
       const base = SB_URL + '/rest/v1/';
+      const v15 = 'id,product_type,number,name,house,category,gender,season,similar_to,fragrantica_url,video_url,scent,notes,longevity,strength,occasions,badge,groups,prices,sizes,visible,image_path,thumb_path,stock_out,stock_out_sizes,auto_out';
       const v14 = 'id,product_type,number,name,house,category,gender,season,similar_to,fragrantica_url,scent,notes,longevity,strength,occasions,badge,groups,prices,sizes,visible,image_path,thumb_path,stock_out,stock_out_sizes,auto_out';
       const v8 = 'id,product_type,number,name,house,category,gender,season,similar_to,fragrantica_url,scent,notes,longevity,strength,occasions,badge,prices,sizes,visible,image_path,thumb_path,stock_out,stock_out_sizes,auto_out';
       const v6 = 'id,product_type,number,name,house,category,gender,season,similar_to,fragrantica_url,prices,sizes,visible,image_path,thumb_path,stock_out,stock_out_sizes,auto_out';
       const v5 = 'id,product_type,number,name,brand,house,category,prices,sizes,visible,image_path,thumb_path,stock_out,stock_out_sizes,auto_out';
       const v4 = 'id,product_type,number,name,brand,category,prices,sizes,visible,image_path,thumb_path';
       const get = c => fetch(base + 'products?select=' + c + '&visible=eq.true&order=number.asc', {headers: h, cache: 'no-store'});
-      const [pr0, st] = await Promise.all([get(v14), fetch(base + 'settings?select=id,data&id=' + (ATTAR ? 'in.(1,2)' : 'eq.1'), {headers: h, cache: 'no-store'})]);
+      const [pr0, st] = await Promise.all([get(v15), fetch(base + 'settings?select=id,data&id=' + (ATTAR ? 'in.(1,2)' : 'eq.1'), {headers: h, cache: 'no-store'})]);
       let pr = pr0;
+      if(pr.status === 400) pr = await get(v14);                                  // v15 database not installed yet
       if(pr.status === 400) pr = await get(v8);                                   // v14 database not installed yet
       if(pr.status === 400) pr = await get(v6);                                   // database not upgraded yet
       if(pr.status === 400) pr = await get(v5);
@@ -361,7 +363,7 @@ function applyData(data){
   ALL = (data.products || [])
     .filter(p => (p.product_type || 'perfume') === STORE && p.visible !== false)
     .map((p, i) => ({...p, no: Number(p.number) || (i + 1), prices: p.prices || {}, sizes: p.sizes || {}, category: normCat(p.category),
-                     house: clean(p.house), gender: p.gender || '', season: p.season || '', similar_to: clean(p.similar_to), fragrantica_url: /^https:\/\//.test(p.fragrantica_url || '') ? p.fragrantica_url : '',
+                     house: clean(p.house), gender: p.gender || '', season: p.season || '', similar_to: clean(p.similar_to), fragrantica_url: /^https:\/\//.test(p.fragrantica_url || '') ? p.fragrantica_url : '', video_url: !ATTAR && /^https:\/\//.test(p.video_url || '') ? p.video_url : '',
                      scent: Array.isArray(p.scent) ? p.scent.filter(scLabel) : [], groups: Array.isArray(p.groups) ? p.groups.filter(g => ATTAR_GROUPS[g]) : [], notes: clean(p.notes), longevity: LONGEVITY[p.longevity] ? p.longevity : '',
                      strength: STRENGTH[p.strength] ? p.strength : '', occasions: Array.isArray(p.occasions) ? p.occasions.filter(o => OCCASIONS[o]) : [],
                      badge: p.badge === 'bestseller' || p.badge === 'new' ? p.badge : '',
@@ -394,6 +396,7 @@ async function load(){
   loadCart();
   if(PAGE === 'perfume'){ initShop(); renderInfo(); }
   else if(PAGE === 'bottles') initBottles();
+  initCatSlides();
   if($('trustFree') && freeOver() > 0) $('trustFree').textContent = `Free from ${price(freeOver())} tk`;
   renderTopbar(); renderSocial(); renderReturns();
   updateCartUI();
@@ -702,6 +705,8 @@ function openPM(id, wantNotify){
   $('pmInfo').innerHTML = scentHTML(p); $('pmNotify').innerHTML = ''; $('pmNotify').hidden = true;
   if(wantNotify){ const firstOut = sizesFor(p).find(z => sizeOut(p, z)); showNotify(p, p.stock_out ? null : firstOut || null); }
   $('pmLink').hidden = !p.fragrantica_url; if(p.fragrantica_url) $('pmLink').href = p.fragrantica_url;
+  if($('pmVideo')){ $('pmVideo').hidden = !p.video_url; if(p.video_url) $('pmVideo').href = p.video_url; }
+  if($('pmRev')) $('pmRev').hidden = !p.fragrantica_url && !p.video_url;
   $('pm').hidden = false; document.body.classList.add('lock');
   setTimeout(() => $('pmClose').focus(), 30);
   viewContent(p);
@@ -1568,4 +1573,33 @@ window.addEventListener('scroll', () => {
 $('toTop').onclick = () => window.scrollTo({top: 0, behavior: 'smooth'});
 
 load();
+/* v16: Attar category page — each box shows the real photos of its attar, changing every few seconds (like the home page).
+   A box with no photos yet keeps its drawing. All Attar cycles through every attar photo. */
+function initCatSlides(){
+  const boxes = document.querySelectorAll('.agrid .acat');
+  if(!boxes.length) return;
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shuffle = a => { for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const withPic = ALL.filter(p => p.image_path || p.thumb_path);
+  boxes.forEach((box, n) => {
+    const m = /acat-(\w+)/.exec(box.className), g = box.classList.contains('aall') ? 'all' : (m && m[1]);
+    const list = shuffle(withPic.filter(p => g === 'all' || inGroup(p, g))).slice(0, 16);
+    if(!list.length) return;                                   // no photos yet: keep the drawing
+    const art = box.querySelector('.aart'); if(!art) return;
+    const wrap = document.createElement('span'); wrap.className = 'cslides';
+    const els = list.map((p, k) => { const im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.width = 600; im.height = 600;
+      const src = imgUrl(p.image_path || p.thumb_path); if(k < 2) im.src = src; else im.dataset.src = src; wrap.appendChild(im); return im; });
+    art.appendChild(wrap); art.classList.add('has-photos');
+    let i = 0; els[0].classList.add('on');
+    if(still || els.length < 2) return;
+    setTimeout(() => setInterval(() => {
+      const next = (i + 1) % els.length, ahead = els[(next + 1) % els.length];
+      if(ahead.dataset.src){ ahead.src = ahead.dataset.src; delete ahead.dataset.src; }
+      els[i].classList.remove('on'); els[next].classList.add('on'); i = next;
+    }, 3400), 500 + n * 420);                                   // boxes change one after another, not all at once
+  });
+}
+
 })();
+
+

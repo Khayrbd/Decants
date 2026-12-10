@@ -1134,7 +1134,8 @@ code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:.88em}
       <label class="fl"><span>Badge on the website</span><select id="eBadge"><option value="">None</option><option value="bestseller">Bestseller</option><option value="new">New</option></select></label>
     </div>
     <label class="fl"><span>Similar to <span class="help" style="font-weight:400">(optional, e.g. Bois Imperial)</span></span><input type="text" id="eSimilar" autocomplete="off" maxlength="80"></label>
-    <label class="fl"><span>Fragrantica link <span class="help" style="font-weight:400">(optional)</span></span><input type="url" id="eFrag" autocomplete="off" maxlength="300" placeholder="https://www.fragrantica.com/perfume/…"></label>
+    <label class="fl" id="eVideoBox"><span>Video review link <span class="help" style="font-weight:400">(optional — your Facebook video of this perfume. Customers see a "Watch video review" button.)</span></span><input type="url" id="eVideo" autocomplete="off" maxlength="400" placeholder="https://www.facebook.com/…/videos/…"></label>
+    <label class="fl"><span>Fragrantica link <span class="help" style="font-weight:400">(optional — customers see a "Perfume review on Fragrantica" button)</span></span><input type="url" id="eFrag" autocomplete="off" maxlength="300" placeholder="https://www.fragrantica.com/perfume/…"></label>
     <div class="fl"><span style="font-weight:500;font-size:.88rem">Category</span>
       <div class="cats" id="eCats" role="radiogroup" aria-label="Category"></div>
       <p class="help" id="eLegacy" hidden></p>
@@ -1162,7 +1163,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:.88em}
         <button class="btn danger" type="button" id="eRemoveImg" hidden>Remove image</button>
       </div>
     </div>
-    <p class="help" id="eImgInfo">Best: square (1:1) WebP, about 1600 × 1600. The site makes a small fast copy for you automatically.</p>
+    <p class="help" id="eImgInfo"><b>Square photos only (1:1)</b>, at least 800 × 800 — 1200 × 1200 is best. A photo that is not square will not upload. Same size for every product keeps the website neat.</p>
   </div>
   <div class="df">
     <button class="btn danger" type="button" id="eDelete" style="margin-right:auto">Delete</button>
@@ -1235,7 +1236,7 @@ let F = STORES.perfume;
 let SIZES = F.sizes;
 const BUCKET = SBC.imageBucket || 'perfume-images';
 const DOMAIN = CFG.adminEmailDomain || 'khayr.shop';
-let hasV8 = true, hasV14 = true;
+let hasV8 = true, hasV14 = true, hasV15 = true;
 const DEF_SET = {whatsapp:'8801569126359', sizesEnabled:{}, orderNote:'', lowJuiceMl:15};
 const SB_URL = String(SBC.url || '').replace(/\/$/, '');
 const FN_URL = SB_URL + '/functions/v1/khayr-api';
@@ -1512,7 +1513,7 @@ function reauth(){
    ===================================================================== */
 function prep(p){
   return {...p, prices: p.prices || {}, sizes: p.sizes || {}, category: p.category || '', house: p.house || '',
-          gender: p.gender || '', season: p.season || '', similar_to: p.similar_to || '', fragrantica_url: p.fragrantica_url || '',
+          gender: p.gender || '', season: p.season || '', similar_to: p.similar_to || '', fragrantica_url: p.fragrantica_url || '', video_url: p.video_url || '',
           scent: Array.isArray(p.scent) ? p.scent : [], notes: p.notes || '', longevity: p.longevity || '', strength: p.strength || '', occasions: Array.isArray(p.occasions) ? p.occasions : [], badge: p.badge || '',
           stock_out: !!p.stock_out, stock_out_sizes: p.stock_out_sizes || {}, auto_out: p.auto_out || {}};
 }
@@ -1527,6 +1528,7 @@ async function loadAll(){
   const v8 = await sb.from('products').select('id,scent,badge').limit(1);
   hasV8 = !v8.error;
   hasV14 = !(await sb.from('products').select('id,groups').limit(1)).error;
+  hasV15 = !(await sb.from('products').select('id,video_url').limit(1)).error;
   const err = pr.error || st.error || jl.error;
   if(err) throw err;
   if(v5.error) throw new Error('NEEDS_V5 ' + (v5.error.message || ''));
@@ -2230,6 +2232,10 @@ function fitCanvas(im, maxSide){          // v10: keep the shape (review screens
 async function prepareImage(file, opt){
   opt = opt || {};
   const im = await readImage(file), big = Math.max(im.w, im.h);
+  if(opt.square){            // v16: product photos must be square, so every photo on the website looks the same
+    if(Math.abs(im.w - im.h) / big > 0.02) throw new Error(`This photo is ${im.w} × ${im.h}. Product photos must be SQUARE (1:1), for example 1200 × 1200. Crop it to Square in your phone's photo editor, then upload again.`);
+    if(big < 800) throw new Error(`This photo is only ${im.w} × ${im.h}. Please use a square photo of at least 800 × 800 (1200 × 1200 is best).`);
+  }
   if(opt.keepShape){
     const full = await encode(fitCanvas(im, opt.full || 1400), opt.fullKB || 350);
     const thumb = await encode(fitCanvas(im, 600), opt.thumbKB || 90);
@@ -2301,7 +2307,8 @@ function openEdit(id){
   $('eMsg').innerHTML = '';
   $('eName').value = p.name; $('eHouse').value = p.house || '';
   paintScentInputs(p);
-  $('eGender').value = p.gender || ''; $('eSeason').value = p.season || ''; $('eSimilar').value = p.similar_to || ''; $('eFrag').value = p.fragrantica_url || '';
+  $('eGender').value = p.gender || ''; $('eSeason').value = p.season || ''; $('eSimilar').value = p.similar_to || ''; $('eFrag').value = p.fragrantica_url || ''; $('eVideo').value = p.video_url || '';
+  $('eVideoBox').hidden = dlgT.key !== 'perfume' || !hasV15;
   $('eVisible').checked = p.visible !== false; $('eOut').checked = !!p.stock_out;
   dlgTypeHTML(); houseHint();
   $('eLeft').value = j.ml ?? ''; $('eBottle').value = j.bottle_ml ?? ''; $('eNote').value = j.note ?? '';
@@ -2321,11 +2328,11 @@ $('eFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if(!f) return;
   $('eImgInfo').textContent = 'Preparing image…'; $('eUpload').disabled = true;
   try{
-    const prep = await prepareImage(f);
+    const prep = await prepareImage(f, {square: true});
     prep.url = URL.createObjectURL(prep.thumb.blob);
     if(imgState.prepared) URL.revokeObjectURL(imgState.prepared.url);
     imgState = {action: 'replace', prepared: prep};
-    $('eImgInfo').textContent = `Ready ✓ Full ${Math.round(prep.full.blob.size / 1024)} KB, small copy ${Math.round(prep.thumb.blob.size / 1024)} KB.` + (prep.padded ? ' The image was not square, so white space was added to keep it from being stretched.' : '');
+    $('eImgInfo').textContent = `Ready ✓ Full ${Math.round(prep.full.blob.size / 1024)} KB, small copy ${Math.round(prep.thumb.blob.size / 1024)} KB.` ;
   }catch(err){ $('eImgInfo').textContent = err.message || 'Could not use that image.'; toast(err.message || 'Could not use that image.', true); }
   $('eUpload').disabled = false; setPreview();
 });
@@ -2359,15 +2366,18 @@ $('eSave').onclick = () => busy($('eSave'), 'Saving…', async () => {
   const house = T.key === 'perfume' ? tidyHouse($('eHouse').value) : (editing ? editing.house : '');
   const frag = $('eFrag').value.trim();
   if(frag && !/^https:\/\/\S+$/.test(frag)) return fail('The Fragrantica link must start with https://');
+  const video = $('eVideo').value.trim();
+  if(T.key === 'perfume' && video && !/^https:\/\/\S+$/.test(video)) return fail('The video review link must start with https://');
   const row = {name, house, category, prices, sizes, visible: $('eVisible').checked,
                gender: $('eGender').value, season: $('eSeason').value, similar_to: clean($('eSimilar').value).slice(0, 80), fragrantica_url: frag.slice(0, 300),
                stock_out: T.key === 'perfume' ? $('eOut').checked : !!(editing && editing.stock_out), stock_out_sizes: outs};
   if(hasV8) Object.assign(row, scentRow());
+  if(hasV15 && T.key === 'perfume') row.video_url = video.slice(0, 400);
   let id, number;
   if(editing){
     id = editing.id; number = editing.number;
     const diff = {};                                                        // send only what changed
-    Object.keys(row).forEach(k => { const was = ['category', 'house', 'gender', 'season', 'similar_to', 'fragrantica_url', 'notes', 'longevity', 'strength', 'badge'].includes(k) ? (editing[k] || '') : editing[k]; if(JSON.stringify(row[k]) !== JSON.stringify(was)) diff[k] = row[k]; });
+    Object.keys(row).forEach(k => { const was = ['category', 'house', 'gender', 'season', 'similar_to', 'fragrantica_url', 'video_url', 'notes', 'longevity', 'strength', 'badge'].includes(k) ? (editing[k] || '') : editing[k]; if(JSON.stringify(row[k]) !== JSON.stringify(was)) diff[k] = row[k]; });
     if(Object.keys(diff).length){
       if(!await run('Save', sb.from('products').update(diff).eq('id', id))) return;
       Object.assign(editing, diff);
