@@ -24,9 +24,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shop.css?v=16.0.0">
+<link rel="stylesheet" href="shop.css?v=17.0.0">
 <script src="config.js"></script>
-<script src="site-config.js?v=16.0.0"></script>
+<script src="site-config.js?v=17.0.0"></script>
 <script>
   /* start the database connection early */
   try { var u = (window.SHOP_CONFIG.supabase || {}).url; if (u) { var l = document.createElement('link'); l.rel = 'preconnect'; l.href = u; l.crossOrigin = ''; document.head.appendChild(l); } } catch (e) {}
@@ -40,7 +40,7 @@
   <div class="wrap">
     <a class="logo" href="./" aria-label="KHAYR home">KHAYR</a>
     <nav class="nav" aria-label="Main">
-      <a href="./">Perfume Decants</a>
+      <a href="shop.html">Perfume Decants</a>
       <a href="bottles.html">Bottle Photos</a>
     </nav>
     <div class="hbtns">
@@ -57,9 +57,9 @@
 </header>
 <div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true">
   <div class="mtop"><span class="logo" aria-hidden="true">KHAYR</span><button class="x" id="closeMenu" type="button" aria-label="Close menu">✕</button></div>
-  <a class="ml" href="./">Perfume Decants<small>Niche • Designer • Middle Eastern</small></a>
+  <a class="ml" href="shop.html">Perfume Decants<small>Niche • Designer • Middle Eastern</small></a>
   <a class="ml" href="bottles.html">Bottle Photos<small>See the bottles we send</small></a>
-  <a class="ml" href="./#search">Search<small></small></a>
+  <a class="ml" href="shop.html#search">Search<small></small></a>
   <div class="mfoot"><p>Orders and questions on WhatsApp: <a data-wa href="https://wa.me/8801569126359" target="_blank" rel="noopener">+8801569126359</a></p></div>
 </div>
 
@@ -120,7 +120,7 @@
     <span class="logo" aria-hidden="true">KHAYR</span>
     <p>Premium perfume decants. 100% authentic.</p>
     <nav class="flinks" aria-label="Footer">
-      <a href="./">Perfume Decants</a><a href="bottles.html">Bottle Photos</a><a href="returns.html">Returns &amp; Replacement</a><a href="privacy.html">Privacy Policy</a>
+      <a href="shop.html">Perfume Decants</a><a href="bottles.html">Bottle Photos</a><a href="returns.html">Returns &amp; Replacement</a><a href="privacy.html">Privacy Policy</a>
     </nav>
     <p>Orders and questions on WhatsApp: <a data-wa href="https://wa.me/8801569126359" target="_blank" rel="noopener">+8801569126359</a></p>
     <div class="social" id="social" hidden></div>
@@ -148,7 +148,7 @@
       <div class="pmnotify" id="pmNotify" hidden></div>
       <div class="pmrev" id="pmRev" hidden>
         <a class="revbtn video" id="pmVideo" href="#" target="_blank" rel="noopener" hidden><span class="ri" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><span class="rt"><b>Watch video review</b><small>See it before you buy</small></span><span class="ra" aria-hidden="true">›</span></a>
-        <a class="revbtn frag" id="pmLink" href="#" target="_blank" rel="noopener" hidden><span class="ri" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7A5A2E" stroke-width="1.8"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg></span><span class="rt"><b>Perfume review</b><small>Notes and ratings on Fragrantica</small></span><span class="ra" aria-hidden="true">›</span></a>
+        <a class="revbtn frag" id="pmLink" href="#" target="_blank" rel="noopener" hidden><span class="ri" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7A5A2E" stroke-width="1.8"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg></span><span class="rt"><b>Fragrantica</b><small>See the notes of this perfume</small></span><span class="ra" aria-hidden="true">›</span></a>
       </div>
     </div>
   </div>
@@ -177,6 +177,6 @@
 </aside>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="shop.js?v=16.0.0"></script>
+<script src="shop.js?v=17.0.0"></script>
 </body>
 </html>

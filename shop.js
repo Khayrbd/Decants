@@ -651,7 +651,7 @@ function render(){
   $('clearF').hidden = !filtered;
   $('count').textContent = `${list.length} ${ATTAR ? (list.length === 1 ? 'attar' : 'attars') : (list.length === 1 ? 'perfume' : 'perfumes')}`;
   if(!list.length){
-    $('grid').innerHTML = GROUP && !filtered ? `<div class="empty"><strong>No attar in ${esc(ATTAR_GROUPS[GROUP])} yet.</strong><p>Please check back soon, or see all our attar.</p><a href="shop.html">See all attar</a></div>` : PRESET && !clean(state.q) && state.size === 'all' ? `<div class="empty"><strong>No perfumes here right now.</strong><p>Please check back soon, or see all our perfumes.</p><a href="${esc(new URL('../../', location.href).href)}">See all perfumes</a></div>` : `<div class="empty"><strong>No products found.</strong><p>${clean(state.q) ? 'Try a shorter name or the house name.' : 'Nothing matches these filters right now.'}</p><button type="button" data-clear>Clear Filters</button></div>`;
+    $('grid').innerHTML = GROUP && !filtered ? `<div class="empty"><strong>No attar in ${esc(ATTAR_GROUPS[GROUP])} yet.</strong><p>Please check back soon, or see all our attar.</p><a href="shop.html">See all attar</a></div>` : PRESET && !clean(state.q) && state.size === 'all' ? `<div class="empty"><strong>No perfumes here right now.</strong><p>Please check back soon, or see all our perfumes.</p><a href="${esc(new URL('../../shop.html', location.href).href)}">See all perfumes</a></div>` : `<div class="empty"><strong>No products found.</strong><p>${clean(state.q) ? 'Try a shorter name or the house name.' : 'Nothing matches these filters right now.'}</p><button type="button" data-clear>Clear Filters</button></div>`;
     const cb = $('grid').querySelector('[data-clear]'); if(cb) cb.onclick = clearFilters;
     return;
   }
@@ -1250,7 +1250,7 @@ function renderDrawer(){
     const lo = ls.get('khayr_lastorder', null), again = lo && Array.isArray(lo.items) ? lo.items.filter(i => canBuy(findP(i.id), Number(i.size))) : [];
     body.innerHTML = `<div class="cart-empty"><p><strong>Your cart is empty.</strong></p><p>Select a size on any perfume, then tap Add to cart.</p>
       ${again.length ? `<button type="button" class="btn-line again" id="orderAgain">Order again: ${again.map(i => esc(findP(i.id).name) + ' ' + i.size + 'ml').slice(0, 3).join(', ')}${again.length > 3 ? ' …' : ''}</button>` : ''}
-      <div class="row"><a href="./">Browse perfumes</a></div></div>`;
+      <div class="row"><a href="${ATTAR ? './' : rootHref() + 'shop.html'}">${ATTAR ? 'Browse attar' : 'Browse perfumes'}</a></div></div>`;
     foot.innerHTML = '';
     if(notice) body.insertAdjacentHTML('afterbegin', `<div class="warn-msg" role="alert"><b>${esc(notice.title)}</b>${esc(notice.text)}</div>`);
     return;
@@ -1343,7 +1343,7 @@ async function initBottles(){
   gList = await fetchGallery();
   $('gallery').innerHTML = gList.length
     ? gList.map((x, i) => `<button type="button" class="gitem" data-gi="${i}" aria-label="Open photo${x.caption ? ': ' + esc(x.caption) : ''}"><span class="ph2"><img src="${esc(imgUrl(x.thumb_path || x.image_path))}" alt="${esc(x.caption || 'Decant bottle')}" loading="lazy" width="400" height="400"></span>${x.caption ? `<span class="cap">${esc(x.caption)}</span>` : ''}</button>`).join('')
-    : `<div class="empty"><strong>Photos coming soon.</strong><p>Decant bottle photos will appear here.</p><a class="btn" href="./">Explore Perfume Decants</a></div>`;
+    : `<div class="empty"><strong>Photos coming soon.</strong><p>Decant bottle photos will appear here.</p><a class="btn" href="shop.html">${ATTAR ? 'See all attar' : 'Explore Perfume Decants'}</a></div>`;
   $('gallery').addEventListener('click', e => { const b = e.target.closest('[data-gi]'); if(b) openG(+b.dataset.gi); });
   $('glbClose').onclick = closeG;
   $('glbPrev').onclick = () => openG(gAt - 1);
@@ -1377,7 +1377,7 @@ function closeMenu(){ if(!document.body.classList.contains('menu')) return; docu
 if($('menuBtn')){ $('menuBtn').onclick = openMenu; $('closeMenu').onclick = () => { closeMenu(); $('menuBtn').focus(); }; }
 if($('findBtn')) $('findBtn').onclick = () => {
   const q = $('q');
-  if(!q){ location.href = (ATTAR ? 'shop.html' : './') + '#search'; return; }
+  if(!q){ location.href = rootHref() + 'shop.html#search'; return; }
   (q.closest('.search') || q).scrollIntoView({behavior: 'smooth', block: 'center'});
   setTimeout(() => q.focus({preventScroll: true}), 350);
 };

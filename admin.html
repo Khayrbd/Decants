@@ -3846,7 +3846,7 @@ function paintRestock(){
   $('rsList').innerHTML = list.length ? list.map(x => {
     const p = allProducts.find(q => q.id === x.product_id), name = p ? p.name : x.product_id;
     const back = p && !p.stock_out && (!x.size || !(p.stock_out_sizes || {})[x.size]);
-    const text = `Assalamu alaikum${x.name ? ' ' + x.name : ''}! ${name}${x.size ? ' ' + x.size + 'ml' : ''} is back in stock at KHAYR. Order here: ${new URL('./', location.href).href}?product=${encodeURIComponent(x.product_id)}`;
+    const text = `Assalamu alaikum${x.name ? ' ' + x.name : ''}! ${name}${x.size ? ' ' + x.size + 'ml' : ''} is back in stock at KHAYR. Order here: ${new URL('shop.html', location.href).href}?product=${encodeURIComponent(x.product_id)}`;
     return `<div class="krow ${x.done ? 'off' : ''}" data-rs="${esc(x.id)}"><div><b>${esc(name)}${x.size ? ' · ' + x.size + ' ml' : ''}</b> ${back ? '<span class="pill">Back in stock</span>' : '<span class="pill amber">Still Stock Out</span>'}${x.done ? ' <span class="pill">Done</span>' : ''}
       <div class="help" style="margin:2px 0 0">${esc(x.name || 'No name')} · ${esc(x.phone)} · ${esc(new Date(x.created_at).toLocaleDateString())}</div></div>
       <div class="kbtn"><a class="btn sm dark" href="https://wa.me/88${esc(x.phone)}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">WhatsApp</a>${x.done ? '' : '<button class="btn sm" type="button" data-rsdone>Done</button>'}<button class="btn sm" type="button" data-rsdel>Delete</button></div></div>`;
@@ -3867,8 +3867,8 @@ const SHARE_LINKS = [['summer', 'Summer perfumes', p => p.season === 'summer' ||
 const shopBase = () => new URL('./', location.href).href;
 function renderLinks(){
   const live = allProducts.filter(p => p.product_type === 'perfume' && p.visible !== false);
-  $('lkList').innerHTML = [['', 'All perfumes', () => true], ...SHARE_LINKS].map(([slug, label, fn]) => {
-    const url = shopBase() + (slug ? `collections/${slug}/` : '');
+  $('lkList').innerHTML = `<div class="lkrow" data-lk="${esc(shopBase())}"><div><b>KHAYR home (Perfume | Attar)</b> <span class="help" style="margin:0">· the link on your card</span><div class="lkurl">${esc(shopBase())}</div></div><div class="lkbtn"><button class="btn sm dark" type="button" data-lkcopy>Copy link</button><a class="btn sm" href="${esc(shopBase())}" target="_blank" rel="noopener">Open</a></div></div>` + [['', 'All perfumes', () => true], ...SHARE_LINKS].map(([slug, label, fn]) => {
+    const url = shopBase() + (slug ? `collections/${slug}/` : 'shop.html');
     return `<div class="lkrow" data-lk="${esc(url)}"><div><b>${esc(label)}</b> <span class="help" style="margin:0">· ${live.filter(fn).length} perfumes now</span><div class="lkurl">${esc(url)}</div></div>
       <div class="lkbtn"><button class="btn sm dark" type="button" data-lkcopy>Copy link</button><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Open</a></div></div>`;
   }).join('') + '<p class="help" style="margin-top:12px">"All season" perfumes are in both the Summer and the Winter link.</p>';
