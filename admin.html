@@ -1116,12 +1116,15 @@ code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:.88em}
     <label class="fl"><span id="eNameLbl">Perfume Name</span><input type="text" id="eName" autocomplete="off" maxlength="120"></label>
     <label class="fl"><span>House</span><input type="text" id="eHouse" list="houseOpts" autocomplete="off" maxlength="60" placeholder="e.g. Hawas, Armaf, Lattafa"></label>
     <div style="margin:-6px 0 12px"><button type="button" class="chip" id="eHouseSug" hidden></button></div>
+    <div class="fl" id="eGroupsBox" hidden style="border:1.5px solid #D9B46A;border-radius:12px;padding:10px 12px;background:#FFFBF1"><span style="font-weight:600;font-size:.95rem">Attar category</span>
+      <span class="help" style="font-weight:400;display:block;margin:2px 0 8px">Tick the box(es) this attar belongs to, then Save. It shows only in the ticked boxes on the Attar website. <b>All Attar</b> always shows every attar.</span>
+      <div class="chkgrid" id="eGroups"></div></div>
     <div id="eGS">
       <label class="fl" hidden><span>Male / Female / Unisex</span><select id="eGender"><option value="">Not set</option><option value="male">Male</option><option value="female">Female</option><option value="unisex">Unisex</option></select></label>
       <label class="fl"><span>Season</span><select id="eSeason"><option value="">Not set</option><option value="summer">Summer</option><option value="winter">Winter</option><option value="all">All season</option></select></label>
     </div>
     <div id="eScentBox">
-      <div class="fl"><span style="font-weight:500;font-size:.88rem">Smell <span class="help" style="font-weight:400">(tick what fits; customers can filter by it)</span></span><div class="chkgrid" id="eScent"></div></div>
+      <div class="fl"><span style="font-weight:500;font-size:.88rem">Smell <span class="help" style="font-weight:400">(tick what fits; shows in the product details)</span></span><div class="chkgrid" id="eScent"></div></div>
       <label class="fl"><span>Notes <span class="help" style="font-weight:400">(optional, e.g. Bergamot, pepper, ambroxan)</span></span><input type="text" id="eNotes" autocomplete="off" maxlength="300"></label>
       <div class="g2">
         <label class="fl"><span>How long it lasts</span><select id="eLong"><option value="">Not set</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="long">Long-lasting</option><option value="very_long">Very long-lasting</option></select></label>
@@ -1232,7 +1235,7 @@ let F = STORES.perfume;
 let SIZES = F.sizes;
 const BUCKET = SBC.imageBucket || 'perfume-images';
 const DOMAIN = CFG.adminEmailDomain || 'khayr.shop';
-let hasV8 = true;
+let hasV8 = true, hasV14 = true;
 const DEF_SET = {whatsapp:'8801569126359', sizesEnabled:{}, orderNote:'', lowJuiceMl:15};
 const SB_URL = String(SBC.url || '').replace(/\/$/, '');
 const FN_URL = SB_URL + '/functions/v1/khayr-api';
@@ -1523,6 +1526,7 @@ async function loadAll(){
   ]);
   const v8 = await sb.from('products').select('id,scent,badge').limit(1);
   hasV8 = !v8.error;
+  hasV14 = !(await sb.from('products').select('id,groups').limit(1)).error;
   const err = pr.error || st.error || jl.error;
   if(err) throw err;
   if(v5.error) throw new Error('NEEDS_V5 ' + (v5.error.message || ''));
@@ -2692,7 +2696,7 @@ function orderCard(o){
   const items = o.items || [];
   const groups = ['perfume', 'attar'].map(t => ({t, items: items.filter(i => (i.type || 'perfume') === t)})).filter(g => g.items.length);
   const admin = isAdminSale(o);
-  const sheet = o.sheet_status === 'synced' ? '<span class="good">Sheet ✓</span>' : o.sheet_status === 'failed' ? `<span class="bad" title="${esc(o.sheet_last_error || '')}">Sheet failed</span>` : '<span>Sheet pending</span>';
+  const sheet = o.status !== 'confirmed' && o.sheet_status !== 'synced' ? '<span>Sheet: after you confirm</span>' : o.sheet_status === 'synced' ? '<span class="good">Sheet ✓</span>' : o.sheet_status === 'failed' ? `<span class="bad" title="${esc(o.sheet_last_error || '')}">Sheet failed</span>` : '<span>Sheet pending</span>';
   const lead = admin ? '' : ({sent: '<span class="good">Meta Lead ✓</span>', failed: '<span class="bad">Meta Lead failed</span>', skipped: '<span>Meta Lead skipped</span>', pending: '<span>Meta Lead pending</span>'}[o.lead_status] || '');
   const purchase = admin || o.status !== 'confirmed' ? '' : ({sent: '<span class="good">Meta Purchase ✓</span>', failed: `<span class="bad" title="${esc(o.purchase_last_error || '')}">Meta Purchase failed</span>`, pending: '<span class="bad">Meta Purchase not sent yet</span>', skipped: '<span>Meta Purchase skipped (customer turned off ads measurement)</span>'}[o.purchase_status] || '');
   const open = o.status === 'new' || o.status === 'awaiting_advance';
@@ -2729,7 +2733,7 @@ function orderCard(o){
       ${o.status === 'awaiting_advance' && !admin ? `<button class="btn sm" type="button" data-oact="new">Back to New</button>` : ''}
       ${open ? `<button class="btn sm danger" type="button" data-oact="cancel">Cancel</button>` : ''}
       ${o.status === 'cancelled' ? `<button class="btn sm" type="button" data-oact="new">Reopen</button>` : ''}
-      ${o.sheet_status !== 'synced' ? `<button class="btn sm" type="button" data-oact="sheet">Retry Sheet</button>` : ''}
+      ${o.status === 'confirmed' && o.sheet_status !== 'synced' ? `<button class="btn sm" type="button" data-oact="sheet">Retry Sheet</button>` : ''}
       ${!admin && o.status === 'confirmed' && (o.purchase_status === 'failed' || o.purchase_status === 'pending') ? `<button class="btn sm" type="button" data-oact="meta">Retry Meta</button>` : ''}
       <button class="btn sm" type="button" data-oact="copy">Copy</button>
     </div>
@@ -2874,7 +2878,7 @@ $('cfGo').onclick = () => busy($('cfGo'), 'Confirming…', async () => {
   if(!res) return;
   $('cfDlg').close();
   toast(isAdminSale(o) ? 'Marked as paid ✓' : 'Order confirmed ✓');
-  if(res.payment_changed) await resyncSheet(o, true);
+  await resyncSheet(o, true);                                  // v14: the order goes to the Google Sheet now (only confirmed orders do)
   if(!isAdminSale(o)) await sendPurchase(o); else await loadOrders(true);
   updateBadges(); renderOrders(); renderOrderStats();
 });
@@ -3585,10 +3589,14 @@ const SCENTS_ATTAR = [['rose', 'Rose'], ['oud', 'Oud'], ['musky', 'Musk'], ['amb
 function paintScentInputs(p){
   $('eScent').innerHTML = (dlgT.key === 'attar' ? SCENTS_ATTAR : SCENTS8).map(([k, l]) => `<label class="chk"><input type="checkbox" data-sc="${k}" ${(p.scent || []).includes(k) ? 'checked' : ''}><span>${l}</span></label>`).join('');
   $('eOcc').innerHTML = OCC8.map(([k, l]) => `<label class="chk"><input type="checkbox" data-oc="${k}" ${(p.occasions || []).includes(k) ? 'checked' : ''}><span>${l}</span></label>`).join('');
+  $('eGroupsBox').hidden = dlgT.key !== 'attar' || !hasV14;
+  $('eGroups').innerHTML = ATTAR_GROUPS.map(([k, l]) => `<label class="chk"><input type="checkbox" data-grp="${k}" ${(p.groups || []).includes(k) ? 'checked' : ''}><span>${l}</span></label>`).join('');
   $('eNotes').value = p.notes || ''; $('eLong').value = p.longevity || ''; $('eStrength').value = p.strength || ''; $('eBadge').value = p.badge || '';
 }
+const ATTAR_GROUPS = [['floral', 'Floral'], ['woody', 'Oud, Woody & Earthy'], ['fresh', 'Fresh'], ['fruity', 'Fruity'], ['perfume_oil', 'Perfume Oil'], ['musk', 'Musk, Amber & Spicy']];
 function scentRow(){
-  return {scent: [...document.querySelectorAll('#eScent [data-sc]:checked')].map(i => i.dataset.sc), notes: clean($('eNotes').value).slice(0, 300),
+  const grp = dlgT.key === 'attar' && hasV14 ? {groups: [...document.querySelectorAll('#eGroups [data-grp]:checked')].map(i => i.dataset.grp)} : {};
+  return {...grp, scent: [...document.querySelectorAll('#eScent [data-sc]:checked')].map(i => i.dataset.sc), notes: clean($('eNotes').value).slice(0, 300),
           longevity: $('eLong').value, strength: $('eStrength').value, occasions: [...document.querySelectorAll('#eOcc [data-oc]:checked')].map(i => i.dataset.oc), badge: $('eBadge').value};
 }
 const needV8 = box => { box.innerHTML = '<div class="msg warn">This needs the version 8 database. Run <b>08-khayr-v8.sql</b> in the Supabase SQL Editor, then reload this page.</div>'; };

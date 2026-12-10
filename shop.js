@@ -328,13 +328,15 @@ async function fetchData(){
     try{
       const h = {apikey: SB.anonKey, Authorization: 'Bearer ' + SB.anonKey};
       const base = SB_URL + '/rest/v1/';
+      const v14 = 'id,product_type,number,name,house,category,gender,season,similar_to,fragrantica_url,scent,notes,longevity,strength,occasions,badge,groups,prices,sizes,visible,image_path,thumb_path,stock_out,stock_out_sizes,auto_out';
       const v8 = 'id,product_type,number,name,house,category,gender,season,similar_to,fragrantica_url,scent,notes,longevity,strength,occasions,badge,prices,sizes,visible,image_path,thumb_path,stock_out,stock_out_sizes,auto_out';
       const v6 = 'id,product_type,number,name,house,category,gender,season,similar_to,fragrantica_url,prices,sizes,visible,image_path,thumb_path,stock_out,stock_out_sizes,auto_out';
       const v5 = 'id,product_type,number,name,brand,house,category,prices,sizes,visible,image_path,thumb_path,stock_out,stock_out_sizes,auto_out';
       const v4 = 'id,product_type,number,name,brand,category,prices,sizes,visible,image_path,thumb_path';
       const get = c => fetch(base + 'products?select=' + c + '&visible=eq.true&order=number.asc', {headers: h, cache: 'no-store'});
-      const [pr0, st] = await Promise.all([get(v8), fetch(base + 'settings?select=id,data&id=' + (ATTAR ? 'in.(1,2)' : 'eq.1'), {headers: h, cache: 'no-store'})]);
+      const [pr0, st] = await Promise.all([get(v14), fetch(base + 'settings?select=id,data&id=' + (ATTAR ? 'in.(1,2)' : 'eq.1'), {headers: h, cache: 'no-store'})]);
       let pr = pr0;
+      if(pr.status === 400) pr = await get(v8);                                   // v14 database not installed yet
       if(pr.status === 400) pr = await get(v6);                                   // database not upgraded yet
       if(pr.status === 400) pr = await get(v5);
       if(pr.status === 400) pr = await get(v4);
@@ -360,7 +362,7 @@ function applyData(data){
     .filter(p => (p.product_type || 'perfume') === STORE && p.visible !== false)
     .map((p, i) => ({...p, no: Number(p.number) || (i + 1), prices: p.prices || {}, sizes: p.sizes || {}, category: normCat(p.category),
                      house: clean(p.house), gender: p.gender || '', season: p.season || '', similar_to: clean(p.similar_to), fragrantica_url: /^https:\/\//.test(p.fragrantica_url || '') ? p.fragrantica_url : '',
-                     scent: Array.isArray(p.scent) ? p.scent.filter(scLabel) : [], notes: clean(p.notes), longevity: LONGEVITY[p.longevity] ? p.longevity : '',
+                     scent: Array.isArray(p.scent) ? p.scent.filter(scLabel) : [], groups: Array.isArray(p.groups) ? p.groups.filter(g => ATTAR_GROUPS[g]) : [], notes: clean(p.notes), longevity: LONGEVITY[p.longevity] ? p.longevity : '',
                      strength: STRENGTH[p.strength] ? p.strength : '', occasions: Array.isArray(p.occasions) ? p.occasions.filter(o => OCCASIONS[o]) : [],
                      badge: p.badge === 'bestseller' || p.badge === 'new' ? p.badge : '',
                      stock_out_sizes: p.stock_out_sizes || {}, auto_out: p.auto_out || {}}));
@@ -401,6 +403,13 @@ async function load(){
 /* ================= PERFUME LIST ================= */
 const PRESET = (() => { const p = window.KHAYR_PRESET || {}; const o = {}; if(['summer', 'winter'].includes(p.season)) o.season = p.season; if(['niche', 'designer', 'middle_eastern'].includes(p.cat)) o.cat = p.cat; return Object.keys(o).length ? o : null; })();
 const PCAT = () => (PRESET && PRESET.cat) || 'all', PSEASON = () => (PRESET && PRESET.season) || 'all';
+/* v14 attar category pages (Attar website: shop.html?c=floral) */
+const ATTAR_GROUPS = {floral: 'Floral', woody: 'Oud, Woody & Earthy', fresh: 'Fresh', fruity: 'Fruity', perfume_oil: 'Perfume Oil', musk: 'Musk, Amber & Spicy'};
+// until you tick the category boxes in Admin, an attar is placed by its Smell boxes (your own ticks); Perfume Oil only by the box
+const GROUP_FROM_SCENT = {floral: ['floral', 'rose', 'jasmine'], woody: ['oud', 'woody', 'sandalwood', 'leather', 'incense'], fresh: ['fresh', 'citrus', 'aquatic', 'green'],
+                          fruity: ['fruity'], perfume_oil: [], musk: ['musky', 'amber', 'spicy', 'saffron']};
+const inGroup = (p, g) => p.groups.includes(g);     // v16: only the categories you tick in Admin → Edit (All Attar shows everything)
+const GROUP = (() => { if(!ATTAR) return ''; try { const g = new URLSearchParams(location.search).get('c') || ''; return ATTAR_GROUPS[g] ? g : ''; } catch(e){ return ''; } })();
 const state = {q:'', size:'all', cat:PCAT(), house:'all', gender:'all', season:PSEASON(), smell:'all', sort:'number', sel:{}, touched:{}};
 function houseRanks(){
   const order = (GEN.houseOrder || []).map(houseKey);
@@ -417,14 +426,15 @@ function houseRanks(){
 let HR = null;
 function initShop(){
   HR = houseRanks();
+  if(GROUP && $('grpBar')){
+    $('grpBar').hidden = false; $('grpName').textContent = ATTAR_GROUPS[GROUP];
+    document.title = `${ATTAR_GROUPS[GROUP]} Attar | KHAYR`;
+    const h = document.querySelector('.hero h1'); if(h) h.textContent = ATTAR_GROUPS[GROUP];
+  }
   const pid = params.get('product');
   const cat = normCat(params.get('category'));
   if(!PRESET && cat && CATS.some(c => c[0] === cat)) state.cat = cat;
-  const size = Number(params.get('size'));
-  if(size && activeSizes().includes(size)) state.size = size;
-  const gq = String(params.get('gender') || '').toLowerCase(), sq = String(params.get('season') || '').toLowerCase();
-  if(!PRESET && (sq === 'summer' || sq === 'winter')) state.season = sq;
-  const smq = String(params.get('smell') || '').toLowerCase(); if(scLabel(smq)) state.smell = smq;
+  // v15: no size, season or smell filters on the list any more (old links with ?size= ?season= ?smell= just show everything)
   if(params.get('q')){ state.q = params.get('q').slice(0, 80); $('q').value = state.q; $('searchBox').classList.add('has'); }
   if(!products.length){
     $('tools').hidden = true; $('catFilter').hidden = true; $('gsFilter').hidden = true; $('metaRow').hidden = true;
@@ -458,20 +468,17 @@ function viewContent(p){
 function buildFilters(){
   const sizes = activeSizes();
   if(state.size !== 'all' && !sizes.includes(state.size)) state.size = 'all';
-  $('sizeFilter').innerHTML = ['all', ...sizes].map(s =>
-    `<button class="chip" type="button" data-size="${s}" aria-pressed="${s === state.size}">${s === 'all' ? 'All sizes' : s + 'ml'}</button>`).join('');
+  $('sizeFilter').hidden = true; $('sizeFilter').innerHTML = '';     // v15: "All sizes" row removed
   const cats = CATS.filter(([c]) => ATTAR || products.some(p => p.category === c) || state.cat === c);   // attar: always Natural, Semi-Natural, Synthetic
   $('catFilter').hidden = !cats.length || !!(PRESET && PRESET.cat);
   $('catFilter').innerHTML = [['all', ATTAR ? 'All Attar' : 'All Perfumes'], ...cats].map(([c, label]) =>
     `<button class="chip" type="button" data-cat="${c}" aria-pressed="${c === state.cat}">${esc(label)}</button>`).join('');
   const gs = [...SEASONS.filter(([v]) => v !== 'all' && products.some(p => p.season === v)).map(([v, l]) => ['s:' + v, l])];
-  $('gsFilter').hidden = !gs.length || !!(PRESET && PRESET.season);
-  $('gsFilter').innerHTML = gs.map(([k, l]) => `<button class="chip" type="button" data-gs="${k}" aria-pressed="${k === 'g:' + state.gender || k === 's:' + state.season}">${esc(l)}</button>`).join('');
+  $('gsFilter').hidden = true; $('gsFilter').innerHTML = '';     // v15: Summer / Winter row removed
   const smells = SCENTS.filter(([k]) => products.some(p => p.scent.includes(k)));
   if(state.smell !== 'all' && !smells.some(x => x[0] === state.smell)) state.smell = 'all';
   if($('smellFilter')){
-    $('smellFilter').hidden = !smells.length;
-    $('smellFilter').innerHTML = smells.length ? `<span class="flbl">Smell:</span>` + smells.map(([k, l]) => `<button class="chip" type="button" data-smell="${k}" aria-pressed="${state.smell === k}">${esc(l)}</button>`).join('') : '';
+    $('smellFilter').hidden = true; $('smellFilter').innerHTML = '';     // v15: Smell row removed
   }
   const hasOther = products.some(p => !p.house);
   const opts = HR.keys.map(k => [k, HR.label(k)]).concat(hasOther && HR.keys.length ? [['other', 'Other']] : []);
@@ -595,6 +602,7 @@ function visibleList(){
     if(state.gender !== 'all' && p.gender !== state.gender) return false;
     if(state.season !== 'all' && !(p.season === state.season || p.season === 'all')) return false;
     if(state.smell !== 'all' && !p.scent.includes(state.smell)) return false;
+    if(GROUP && !inGroup(p, GROUP)) return false;
     return true;
   });
   const ref = p => { const s = state.size !== 'all' ? [state.size] : (buySizes(p).length ? buySizes(p) : sizesFor(p)); return Math.min(...s.map(z => priceOf(p, z))); };
@@ -619,7 +627,7 @@ function cardHTML(p){
     if(sizeOut(p, s)) return `<button class="box out" type="button" disabled aria-disabled="true" data-id="${esc(p.id)}" data-size="${s}" aria-label="${s}ml, out of stock"><span class="ml">${s}ml</span><span class="pr">Out</span></button>`;
     return `<button class="box" type="button" role="radio" aria-checked="${s === sel}" data-id="${esc(p.id)}" data-size="${s}" aria-label="${s}ml, ${price(priceOf(p, s))}" tabindex="${(sel ? s === sel : s === buy[0]) ? 0 : -1}"><span class="ml">${s}ml</span><span class="pr">${price(priceOf(p, s))}</span></button>`;
   }).join('');
-  const cat = catLabel(p.category), tags = [cat, sLabel(p.season), ...p.scent.slice(0, 2).map(scLabel)].filter(Boolean);
+  const cat = catLabel(p.category), tags = [cat].filter(Boolean);     // v15: no Summer / Winter / smell tags on the cards
   return `<article class="card ${out ? 'is-out' : ''}" data-card="${esc(p.id)}" id="p-${esc(p.id)}">
     ${pic}
     <div class="info">
@@ -640,7 +648,7 @@ function render(){
   $('clearF').hidden = !filtered;
   $('count').textContent = `${list.length} ${ATTAR ? (list.length === 1 ? 'attar' : 'attars') : (list.length === 1 ? 'perfume' : 'perfumes')}`;
   if(!list.length){
-    $('grid').innerHTML = PRESET && !clean(state.q) && state.size === 'all' ? `<div class="empty"><strong>No perfumes here right now.</strong><p>Please check back soon, or see all our perfumes.</p><a href="${esc(new URL('../../', location.href).href)}">See all perfumes</a></div>` : `<div class="empty"><strong>No products found.</strong><p>${clean(state.q) ? 'Try a shorter name or the house name.' : 'Nothing matches these filters right now.'}</p><button type="button" data-clear>Clear Filters</button></div>`;
+    $('grid').innerHTML = GROUP && !filtered ? `<div class="empty"><strong>No attar in ${esc(ATTAR_GROUPS[GROUP])} yet.</strong><p>Please check back soon, or see all our attar.</p><a href="shop.html">See all attar</a></div>` : PRESET && !clean(state.q) && state.size === 'all' ? `<div class="empty"><strong>No perfumes here right now.</strong><p>Please check back soon, or see all our perfumes.</p><a href="${esc(new URL('../../', location.href).href)}">See all perfumes</a></div>` : `<div class="empty"><strong>No products found.</strong><p>${clean(state.q) ? 'Try a shorter name or the house name.' : 'Nothing matches these filters right now.'}</p><button type="button" data-clear>Clear Filters</button></div>`;
     const cb = $('grid').querySelector('[data-clear]'); if(cb) cb.onclick = clearFilters;
     return;
   }
@@ -1364,7 +1372,7 @@ function closeMenu(){ if(!document.body.classList.contains('menu')) return; docu
 if($('menuBtn')){ $('menuBtn').onclick = openMenu; $('closeMenu').onclick = () => { closeMenu(); $('menuBtn').focus(); }; }
 if($('findBtn')) $('findBtn').onclick = () => {
   const q = $('q');
-  if(!q){ location.href = './#search'; return; }
+  if(!q){ location.href = (ATTAR ? 'shop.html' : './') + '#search'; return; }
   (q.closest('.search') || q).scrollIntoView({behavior: 'smooth', block: 'center'});
   setTimeout(() => q.focus({preventScroll: true}), 350);
 };
